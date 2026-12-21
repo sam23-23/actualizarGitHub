@@ -4,6 +4,9 @@ target/
 !**/src/test/**/target/
 .kotlin
 *.bak
+*.exe
+dist/
+build/
 
 ### IntelliJ IDEA ###
 .idea/modules.xml
