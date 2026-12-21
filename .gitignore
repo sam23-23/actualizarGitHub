@@ -7,6 +7,10 @@ target/
 *.exe
 dist/
 build/
+*.msi
+*.zip
+*.log
+Thumbs.db
 
 ### IntelliJ IDEA ###
 .idea/modules.xml
