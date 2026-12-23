@@ -128,9 +128,13 @@ public final class BuildStrategies {
         private int ejecutarMaven(BuildContext ctx, String... args) throws Exception {
             List<String> cmd = new ArrayList<>(List.of("cmd.exe", "/c", mvnCmd));
             cmd.addAll(Arrays.asList(args));
-            String javaHome = System.getProperty("java.home");
+            String javaHome = GitHubLauncherApp.detectarJdk();
+            if (javaHome == null || javaHome.isBlank()) {
+                throw new RuntimeException("No se encontro ningun JDK valido (con bin\\javac.exe) en el equipo.");
+            }
             String pathActual = GitHubLauncherApp.effectivePath();
             Map<String, String> mavenEnv = new HashMap<>();
+            mavenEnv.put("JAVA_HOME", javaHome);
             mavenEnv.put("PATH", javaHome + "\\bin;" + (mavenBin.isEmpty() ? "" : mavenBin + ";") + pathActual);
             return ctx.runCmd().run(ctx.repoDir().toFile(), mavenEnv, Charset.forName("Cp850"), null,
                     cmd.toArray(new String[0]));
@@ -432,7 +436,7 @@ public final class BuildStrategies {
     }
 
     private static String jdkBin(String nombre) {
-        Path p = Paths.get(System.getProperty("java.home"), "bin", nombre + ".exe");
+        String jdk = GitHubLauncherApp.detectarJdk(); Path p = Paths.get(jdk != null ? jdk : System.getProperty("java.home"), "bin", nombre + ".exe");
         return Files.exists(p) ? p.toString() : nombre;
     }
 

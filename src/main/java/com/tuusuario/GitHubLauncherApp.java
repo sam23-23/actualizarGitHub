@@ -605,12 +605,16 @@ public class GitHubLauncherApp extends JFrame {
         pb.directory(directorio);
         pb.redirectErrorStream(true);
 
-        String javaHome = System.getProperty("java.home");
+        String javaHome = detectarJdk();
         Map<String, String> env = pb.environment();
         String pathActual = effectivePath();
-        env.put("JAVA_HOME", javaHome);
+        if (javaHome != null && !javaHome.isBlank()) {
+            env.put("JAVA_HOME", javaHome);
+            env.put("PATH", javaHome + "\\bin;" + pathActual);
+        } else {
+            env.put("PATH", pathActual);
+        }
         env.put("GIT_TERMINAL_PROMPT", "0");
-        env.put("PATH", javaHome + "\\bin;" + pathActual);
         if (extraEnv != null && !extraEnv.isEmpty()) {
             env.putAll(extraEnv);
         }
@@ -915,5 +919,61 @@ public class GitHubLauncherApp extends JFrame {
         botones.add(btnCerrar);
         dialog.add(botones, BorderLayout.SOUTH);
         dialog.setVisible(true);
+    }
+
+    static String detectarJdk() {
+        String javacName = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win") ? "javac.exe" : "javac";
+
+        String envHome = System.getenv("JAVA_HOME");
+        if (envHome != null && !envHome.isBlank() && esJdkValido(Path.of(envHome), javacName)) {
+            return envHome;
+        }
+
+        String propHome = System.getProperty("java.home");
+        if (propHome != null && !propHome.isBlank()) {
+            Path p = Path.of(propHome);
+            if (esJdkValido(p, javacName)) return p.toString();
+            if (p.getParent() != null && esJdkValido(p.getParent(), javacName)) return p.getParent().toString();
+        }
+
+        String pathEnv = effectivePath();
+        if (pathEnv != null && !pathEnv.isBlank()) {
+            for (String dir : pathEnv.split(File.pathSeparator)) {
+                if (dir == null || dir.isBlank()) continue;
+                try {
+                    Path cand = Path.of(dir.trim(), javacName);
+                    if (Files.isExecutable(cand)) {
+                        Path jdkRoot = cand.toAbsolutePath().normalize().getParent().getParent();
+                        if (jdkRoot != null && esJdkValido(jdkRoot, javacName)) return jdkRoot.toString();
+                    }
+                } catch (Exception ignored) { }
+            }
+        }
+
+        List<Path> roots = List.of(
+                Path.of("C:\\Program Files\\Eclipse Adoptium"),
+                Path.of("C:\\Program Files\\Java"),
+                Path.of("C:\\Program Files\\Microsoft"),
+                Path.of("C:\\Program Files\\Zulu"),
+                Path.of(System.getProperty("user.home"), ".jdks")
+        );
+        for (Path r : roots) {
+            if (!Files.isDirectory(r)) continue;
+            try (var ds = Files.list(r)) {
+                var found = ds.filter(c -> esJdkValido(c, javacName))
+                        .sorted(Comparator.comparing(Path::toString).reversed())
+                        .findFirst();
+                if (found.isPresent()) return found.get().toString();
+            } catch (Exception ignored) { }
+        }
+        return null;
+    }
+
+    private static boolean esJdkValido(Path dir, String javacName) {
+        try {
+            return Files.isRegularFile(dir.resolve("bin").resolve(javacName));
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 }
